@@ -36,6 +36,11 @@ final class CinemaTasteUITests: XCTestCase {
         f.typeText(text)
     }
 
+    /// A row's text starts with the title's name (rows add the year, like "Inception (2010)").
+    private func row(_ name: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
     private func back() {
         app.navigationBars.buttons.element(boundBy: 0).tap()
     }
@@ -55,9 +60,9 @@ final class CinemaTasteUITests: XCTestCase {
         shot("en-03-add-watchlist")
         app.navigationBars.buttons["Save"].tap()
         app.buttons["Watchlist (1)"].tap()
-        XCTAssertTrue(app.staticTexts["Inception"].waitForExistence(timeout: 5), "the saved title is listed")
+        XCTAssertTrue(row("Inception").waitForExistence(timeout: 5), "the saved title is listed")
         shot("en-04-lists-one")
-        app.staticTexts["Inception"].tap()
+        row("Inception").tap()
         shot("en-05-title-detail")
         app.buttons["Edit"].tap()
         XCTAssertTrue(app.navigationBars["Add to watchlist"].waitForExistence(timeout: 5))
@@ -76,10 +81,10 @@ final class CinemaTasteUITests: XCTestCase {
             if name == "Spirited Away" { shot("en-07-rate-title") }
             XCTAssertTrue(app.navigationBars.buttons["Save"].isEnabled)
             app.navigationBars.buttons["Save"].tap()
-            XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5), "\(name) is listed")
+            XCTAssertTrue(row(name).waitForExistence(timeout: 5), "\(name) is listed")
         }
         shot("en-08-watched-two")
-        app.staticTexts["Spirited Away"].tap()
+        row("Spirited Away").tap()
         shot("en-09-watched-detail")
         back()
 
@@ -119,7 +124,7 @@ final class CinemaTasteUITests: XCTestCase {
         tab("قوائمي"); shot("ar-02-lists")
         tab("اكتشف"); shot("ar-03-discover")
         tab("شاهدته"); shot("ar-04-watched")
-        XCTAssertTrue(app.staticTexts["Spirited Away"].exists, "data kept between launches")
+        XCTAssertTrue(row("Spirited Away").exists, "data kept between launches")
         app.navigationBars.buttons["شاهدت…"].tap(); shot("ar-05-rate-form")
         app.navigationBars.buttons["إلغاء"].tap()
         tab("المزيد"); shot("ar-06-more")
@@ -136,7 +141,7 @@ final class CinemaTasteUITests: XCTestCase {
         shot("en-17-delete-confirm")
         app.buttons.matching(identifier: "Delete").firstMatch.tap()
         tab("Watched")
-        XCTAssertFalse(app.staticTexts["Spirited Away"].exists, "everything deleted")
+        XCTAssertFalse(row("Spirited Away").exists, "everything deleted")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Rate what you have watched'")).firstMatch.exists)
         shot("en-18-after-delete")
     }
