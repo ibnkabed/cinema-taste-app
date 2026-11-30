@@ -24,3 +24,21 @@ targets:
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1"
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+    scheme:
+      testTargets:
+        - CinemaTasteUITests
+  # Walks every screen in the simulator and keeps a screenshot of each (.github/workflows/simulator-test.yml)
+  CinemaTasteUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: CinemaTasteUITests
+    dependencies:
+      - target: CinemaTaste
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.ibnkabed.cinema-taste.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: CinemaTaste
+        CODE_SIGN_STYLE: Automatic

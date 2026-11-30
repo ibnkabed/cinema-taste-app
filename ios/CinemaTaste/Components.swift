@@ -12,6 +12,8 @@ struct Stars: View {
                     .font(.system(size: size))
                     .foregroundStyle(gold)
                     .onTapGesture { onChange?(i) }
+                    .accessibilityIdentifier("star-\(i)")
+                    .accessibilityAddTraits(.isButton)
             }
         }
     }
