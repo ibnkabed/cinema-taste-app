@@ -76,7 +76,7 @@ final class CinemaTasteUITests: XCTestCase {
             app.navigationBars.buttons["I watched…"].tap()
             type("Title", name)
             XCTAssertFalse(app.navigationBars.buttons["Save"].isEnabled, "Save needs a rating")
-            app.images["star-\(stars)"].firstMatch.tap()
+            app.descendants(matching: .any)["star-\(stars)"].firstMatch.tap()
             app.buttons[genre].firstMatch.tap()
             if name == "Spirited Away" { shot("en-07-rate-title") }
             XCTAssertTrue(app.navigationBars.buttons["Save"].isEnabled)
