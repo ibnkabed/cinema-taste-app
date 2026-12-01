@@ -103,7 +103,7 @@ class AppUiTest {
         tap("More"); shot("en-12-more")
         tap("My taste"); shot("en-13-taste"); pressBack()
         tap("Settings: TMDb and Jellyfin library"); shot("en-14-settings"); pressBack()
-        tap("About and data"); shot("en-15-about"); pressBack()
+        tap("About and data"); waitFor("Source code on GitHub"); shot("en-15-about"); pressBack()
     }
 
     @Test fun test2_Arabic() {
