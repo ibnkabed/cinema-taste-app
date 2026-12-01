@@ -1,8 +1,8 @@
-# Cinema Taste (الذائقة السينمائية) for iPhone
+# Cinema Taste (الذائقة السينمائية) for iPhone and Android
 
 **Your film and series journal: rate what you watch, keep your lists, and see what fits your taste.**
 
-No AI model and no account: the journal stays on your iPhone. The app speaks English or Arabic, following the phone's language.
+No AI model and no account: the journal stays on your phone. The app speaks English or Arabic, following the phone's language.
 
 ## What it does
 
@@ -18,12 +18,18 @@ The fit score is plain arithmetic: 50 is neutral, and each genre you rated moves
 
 ## Install
 
+**iPhone:**
+
 1. Download `CinemaTaste-unsigned.ipa` from this repository's latest release.
 2. Install it with [Sideloadly](https://sideloadly.io) and an Apple ID. It needs iOS 17 or later.
+
+**Android:** download `CinemaTaste.apk` from the same release and open it on the phone (allow installing from your browser or file manager once). 
 
 ## Build it yourself
 
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) with `ios/project.yml`; the app uses no third-party package. GitHub Actions builds the unsigned IPA in [`.github/workflows/build.yml`](.github/workflows/build.yml).
+
+The Android app is in [`android/`](android) (Kotlin and Jetpack Compose, Gradle). GitHub Actions builds and tests it in [`.github/workflows/android.yml`](.github/workflows/android.yml).
 
 ## Credits
 
@@ -37,6 +43,7 @@ Copyright (c) 2026 IbnKabed
 
 ## خريطة الملفات
 
+- `android/` — أساسي: تطبيق Android بـ Kotlin وCompose؛ و`android/store/` مواد المتجر محلية خارج Git، و`android/build` و`android/app/build` مولَّد.
 - `ios/` — أساسي: كود تطبيق iPhone بـ SwiftUI ومشروع XcodeGen.
 - `.github/` — أساسي: بناء IPA على GitHub Actions.
 - `backups/` — بيانات: النسخة الاحتياطية الواحدة يجددها حارس المشاريع، خارج Git.
