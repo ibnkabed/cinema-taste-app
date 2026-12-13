@@ -4,9 +4,9 @@
 
 No AI model and no account: the journal stays on your phone. The app speaks English or Arabic, following the phone's language.
 
-[![Watch the Cinema Taste demo](docs/demo.gif)](https://youtu.be/Xv1hKASQp9E)
+[![Watch the Cinema Taste demo](docs/demo.gif)](https://youtu.be/6tIuilB1T9o)
 
-**[Watch the full video with sound on YouTube](https://youtu.be/Xv1hKASQp9E)** (Arabic narration).
+**[Watch the full video on YouTube](https://youtu.be/6tIuilB1T9o)**.
 
 ## What it does
 
