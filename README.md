@@ -2,11 +2,17 @@
 
 **Your film and series journal: rate what you watch, keep your lists, and see what fits your taste.**
 
-No AI model and no account: the journal stays on your phone. The app speaks English or Arabic, following the phone's language.
-
 [![Watch the Cinema Taste demo](docs/demo.gif)](https://youtu.be/lrPomwsg-tA)
 
 **[Watch the full video on YouTube](https://youtu.be/lrPomwsg-tA)**.
+
+<p align="center">
+  <a href="#install"><img src="https://img.shields.io/badge/iPhone-how%20to%20install-111111?style=for-the-badge&logo=apple&logoColor=white" alt="Install on iPhone"></a>
+  &nbsp;
+  <a href="https://github.com/ibnkabed/cinema-taste-app/releases/latest/download/CinemaTaste.apk"><img src="https://img.shields.io/badge/Android-download%20CinemaTaste.apk-2e7d32?style=for-the-badge&logo=android&logoColor=white" alt="Download CinemaTaste.apk for Android"></a>
+</p>
+
+No AI model and no account: the journal stays on your phone. The app speaks English or Arabic, following the phone's language.
 
 ## What it does
 
