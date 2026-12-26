@@ -1,0 +1,14 @@
+{
+  "iPhone": {
+    "version": [
+      ["ios/CinemaTaste/Info.plist", "CFBundleShortVersionString</key>\\s*<string>([^<]+)"]
+    ],
+    "paths": ["ios/CinemaTaste"]
+  },
+  "Android": {
+    "version": [
+      ["android/app/build.gradle.kts", "versionName = \"([^\"]+)\""]
+    ],
+    "paths": ["android/app/src", "android/app/build.gradle.kts"]
+  }
+}
