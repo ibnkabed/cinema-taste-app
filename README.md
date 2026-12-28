@@ -12,19 +12,20 @@
   <a href="https://github.com/ibnkabed/cinema-taste-app/releases/latest/download/CinemaTaste.apk"><img src="https://img.shields.io/badge/Android-download%20CinemaTaste.apk-2e7d32?style=for-the-badge&logo=android&logoColor=white" alt="Download CinemaTaste.apk for Android"></a>
 </p>
 
-No AI model and no account: the journal stays on your phone. The app speaks English or Arabic, following the phone's language.
+No AI model and no account: the journal stays on your phone. The app speaks English or Arabic, following the phone's language, in light or dark.
 
 ## What it does
 
-- **Home:** what to watch next, ranked by how well it fits your taste, new seasons of series you follow, and the titles you loved.
-- **My lists:** «To watch» holds what you accepted; «Watchlist» holds candidates you are still considering.
-- **Discover:** search films and series with posters, and see what is trending this week (needs your own free TMDb API key).
+- **Tonight:** the best of what you want to watch, ranked by how well it fits your taste, new seasons of series you follow, and the titles you loved.
+- **Discover, with no key:** a list of well-known films and series kept in the app, by kind and genre, with a line about each. Add your own free TMDb API key to search every film and series, with posters, ratings and what is new this week.
+- **How it fits you, and why:** each title's page shows its number and the reasons behind it, such as "Drama: you give it 4.5 of 5 on average, from 4 titles".
+- **My lists:** «To watch» holds what you decided on; «Considering» holds what you are not sure about yet. Every move can be undone.
 - **Watched:** your ratings, what mattered in each title (story, characters, pace, atmosphere, ending), your notes, seasons watched, and an archive.
-- **My taste:** the genres you rate highest and what matters to you, computed from your own ratings.
+- **My taste:** the genres you rate highest and lowest, and what matters to you, from your own ratings.
 - **My library (optional):** link your own Jellyfin server to mark the titles you already have.
-- **Export and import** of the whole journal as one JSON file.
+- **Export and import** of the whole journal as one JSON file, without your keys.
 
-The fit score is plain arithmetic: 50 is neutral, and each genre you rated moves it up or down.
+The number is plain arithmetic worked out on the phone: 50 is neutral, and each genre you rated moves it up or down.
 
 ## Install
 
@@ -39,6 +40,12 @@ With a free Apple Account an installed app runs for 7 days. Downloadal renews it
 On a Mac, or to use another sideloading tool, `CinemaTaste-unsigned.ipa` stays in the release.
 
 **Android:** download `CinemaTaste.apk` from the same release and open it on the phone (allow installing from your browser or file manager once). 
+
+## Privacy
+
+The app has no account, no ads and no analytics, and sends your journal nowhere. The network is used only when you add your own TMDb key or Jellyfin server.
+
+The full policy, in English and Arabic: [PRIVACY.md](PRIVACY.md).
 
 ## Build it yourself
 
