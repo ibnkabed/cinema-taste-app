@@ -3,6 +3,7 @@ import SwiftUI
 /// What to add next: the app's own list with no key, and every film and series on TMDb with the user's free key.
 struct DiscoverView: View {
     @EnvironmentObject private var journal: Journal
+    @FocusState private var typing: Bool
     @State private var query = ""
     @State private var results: [Title] = []
     @State private var searched = ""
@@ -58,16 +59,18 @@ struct DiscoverView: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Look.dim)
             TextField(tr("Search films and series", "ابحث عن فيلم أو مسلسل"), text: $query)
+                .focused($typing)
                 .submitLabel(.search).autocorrectionDisabled()
                 .onSubmit { Task { await search(key) } }
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Look.dim).frame(width: 36, height: 44) }
+                Button { query = ""; typing = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Look.dim).frame(width: 36, height: 44) }
                     .accessibilityLabel(tr("Clear", "مسح"))
             }
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 48)
         .background(Look.card, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Look.line))
+        .onDisappear { typing = false }     // else the keyboard returns with the page and covers the tabs
     }
 
     private var filters: some View {
