@@ -7,11 +7,6 @@ enum Lang {
 
 func tr(_ en: String, _ ar: String) -> String { Lang.isArabic ? ar : en }
 
-let gold = Color(red: 0xF2 / 255, green: 0xB5 / 255, blue: 0x44 / 255)
-let violet = Color(red: 0x5B / 255, green: 0x4B / 255, blue: 0xC4 / 255)
-let alertRed = Color(red: 0xD6 / 255, green: 0x45 / 255, blue: 0x45 / 255)
-let fitGreen = Color(red: 0x2E / 255, green: 0x9D / 255, blue: 0x63 / 255)
-
 enum Day {
     static let formatter: DateFormatter = {
         let f = DateFormatter()
@@ -42,8 +37,8 @@ enum Lens: String, CaseIterable, Identifiable, Codable {
 let allGenres = ["Drama", "Thriller", "Crime", "Mystery", "Sci-Fi", "Fantasy", "Comedy", "Action",
                  "Romance", "Horror", "History", "War", "Documentary", "Animation", "Family", "Biography"]
 
-/// Where a title sits: «Watchlist» holds candidates being considered, «قائمة المشاهدة» the ones accepted to watch
-/// next, «شاهدته» what was watched and rated, and the archive what was set aside.
+/// Where a title sits: the watchlist holds candidates being considered, the queue the ones accepted to watch next,
+/// then what was watched and rated, and the archive what was set aside.
 enum Shelf: String, Codable, CaseIterable {
     case watchlist = "WATCHLIST", queue = "QUEUE", watched = "WATCHED", archive = "ARCHIVE"
 }
@@ -108,10 +103,13 @@ struct Title: Identifiable, Hashable, Codable {
 
 /// What the journal says about the user's taste, computed without any model.
 struct TasteProfile {
+    /// -1..1 and how many rated titles it comes from.
     var genre: [String: Double] = [:]
+    var genreCount: [String: Int] = [:]
     var lens: [Lens: Double] = [:]
     var loved: [Title] = []
-    var disliked: [Title] = []
+    var rated = 0
+    var mean = 0.0
 }
 
 struct Settings: Codable, Equatable {

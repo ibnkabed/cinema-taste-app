@@ -4,221 +4,245 @@ import SwiftUI
 struct CinemaTasteApp: App {
     @StateObject private var journal = Journal()
 
+    /// The phone's own look; the UI tests ask for the dark one by name.
+    private static var look: ColorScheme? {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["TASTE_DARK"] != nil { return .dark }
+        #endif
+        return nil
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(journal)
                 .environment(\.layoutDirection, Lang.isArabic ? .rightToLeft : .leftToRight)
-                .tint(violet)
+                .environment(\.locale, Locale(identifier: Lang.isArabic ? "ar_SA@numbers=latn;calendar=gregorian" : "en_US"))
+                .preferredColorScheme(Self.look)
+                .tint(Look.goldText)
+                .foregroundStyle(Look.ink)
         }
     }
 }
-
-enum AppTab: Hashable { case home, lists, discover, watched, more }
 
 struct RootView: View {
-    @State private var tab: AppTab = .home
+    @StateObject private var way = Way()
 
     var body: some View {
-        TabView(selection: $tab) {
-            NavigationStack { HomeView(tab: $tab) }
-                .tabItem { Label(tr("Home", "الرئيسية"), systemImage: "house.fill") }.tag(AppTab.home)
-            NavigationStack { ListsView() }
-                .tabItem { Label(tr("My lists", "قوائمي"), systemImage: "bookmark") }.tag(AppTab.lists)
-            NavigationStack { DiscoverView() }
-                .tabItem { Label(tr("Discover", "اكتشف"), systemImage: "magnifyingglass") }.tag(AppTab.discover)
-            NavigationStack { WatchedView() }
-                .tabItem { Label(tr("Watched", "شاهدته"), systemImage: "film") }.tag(AppTab.watched)
-            NavigationStack { MoreView() }
-                .tabItem { Label(tr("More", "المزيد"), systemImage: "line.3.horizontal") }.tag(AppTab.more)
+        TabView(selection: $way.tab) {
+            page(TonightView(), tr("Tonight", "الليلة"), "popcorn.fill", .home)
+            page(ListsView(), tr("My lists", "قوائمي"), "bookmark.fill", .lists)
+            page(DiscoverView(), tr("Discover", "اكتشف"), "sparkle.magnifyingglass", .discover)
+            page(WatchedView(), tr("Watched", "شاهدته"), "star.fill", .watched)
+            page(MoreView(), tr("More", "المزيد"), "ellipsis.circle.fill", .more)
         }
+        .overlay(alignment: .bottom) {
+            if let said = way.said {
+                HStack {
+                    Text(said.text).font(.subheadline.weight(.semibold)).foregroundStyle(Look.page)
+                    Spacer()
+                    Button(tr("Undo", "تراجع")) { said.undo(); withAnimation { way.said = nil } }
+                        .font(.subheadline.weight(.bold)).foregroundStyle(Look.pair(0xE0AB4F, 0x04060D)).frame(minHeight: 44)
+                }
+                .padding(.horizontal, 16)
+                .background(Look.pair(0x1B1A17, 0xEEF4FD), in: RoundedRectangle(cornerRadius: 14))
+                .padding(.horizontal, 16).padding(.bottom, 62)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .environmentObject(way)
+    }
+
+    private func page(_ view: some View, _ title: String, _ symbol: String, _ tab: AppTab) -> some View {
+        NavigationStack { view.background(Look.page) }
+            .toolbarBackground(Look.card, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+            .tabItem { Label(title, systemImage: symbol) }.tag(tab)
     }
 }
 
-struct HomeView: View {
+// MARK: - Tonight
+
+struct TonightView: View {
     @EnvironmentObject private var journal: Journal
-    @Binding var tab: AppTab
+    @EnvironmentObject private var way: Way
 
     var body: some View {
         let p = journal.profile()
-        let queue = journal.shelf(.queue).sorted { journal.score($0, p) > journal.score($1, p) }
-        let candidates = journal.shelf(.watchlist).sorted { journal.score($0, p) > journal.score($1, p) }
+        let queue = journal.ranked(journal.shelf(.queue), p)
+        let candidates = journal.ranked(journal.shelf(.watchlist), p)
+        let next = queue + candidates
         let seasons = journal.titles.filter(\.newSeason)
-        let loved = Array(p.loved.prefix(6))
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text(tr("What fits you, from your own ratings", "ما يناسبك، من تقييماتك أنت")).foregroundStyle(.secondary)
-                HStack(spacing: 10) {
-                    counter(tr("Watched", "شاهدته"), journal.shelf(.watched).count)
-                    counter(tr("To watch", "للمشاهدة"), queue.count)
-                    counter(tr("Considering", "قيد النظر"), candidates.count)
+                if journal.titles.isEmpty {
+                    EmptyCard(symbol: "star.fill", title: tr("Start with what you've seen", "ابدأ بما شاهدته"),
+                              text: tr("Rate a few films or series, and the app shows what fits you and why.", "قيّم بضعة أفلام أو مسلسلات، فيعرض لك التطبيق ما يناسبك ولماذا."),
+                              button: tr("Rate titles", "قيّم أعمالًا")) { way.tab = .discover }
                 }
-                SectionHeader(title: tr("Next to watch", "التالي للمشاهدة"), action: tr("Lists", "القوائم")) { tab = .lists }
-                if queue.isEmpty && candidates.isEmpty {
-                    Text(tr("Add titles from Discover or your lists.", "أضف أعمالًا من اكتشف أو قوائمك.")).foregroundStyle(.secondary)
+                if let top = next.first {
+                    NavigationLink { TitleDetailView(start: top) } label: { hero(top, p, queued: !queue.isEmpty) }.buttonStyle(.plain)
                 }
-                ForEach(Array((queue + candidates).prefix(4))) { t in
-                    NavigationLink { TitleDetailView(start: t) } label: { TitleRow(title: t, score: journal.score(t, p)) }
-                        .buttonStyle(.plain)
-                }
-                if !seasons.isEmpty {
-                    SectionHeader(title: tr("New seasons you haven't watched", "مواسم جديدة لم تشاهدها"))
-                    ForEach(seasons) { t in
-                        NavigationLink { TitleDetailView(start: t) } label: { TitleRow(title: t, score: nil) }.buttonStyle(.plain)
+                if !journal.titles.isEmpty {
+                    HStack(spacing: 8) {
+                        counter(tr("To watch", "للمشاهدة"), queue.count) { way.list = .queue; way.tab = .lists }
+                        counter(tr("Considering", "قيد النظر"), candidates.count) { way.list = .watchlist; way.tab = .lists }
+                        counter(tr("Watched", "شاهدته"), journal.shelf(.watched).count) { way.tab = .watched }
                     }
                 }
-                if !loved.isEmpty {
-                    SectionHeader(title: tr("You loved", "أحببته"), action: tr("All", "الكل")) { tab = .watched }
+                if next.count > 1 {
+                    Heading(title: tr("After it", "وبعده"), action: tr("My lists", "قوائمي")) { way.tab = .lists }
+                    VStack(spacing: 0) { ForEach(next.dropFirst().prefix(4)) { TitleLink(title: $0, profile: p) } }
+                }
+                if !seasons.isEmpty {
+                    Heading(title: tr("New seasons you haven't watched", "مواسم جديدة لم تشاهدها"))
+                    VStack(spacing: 0) { ForEach(seasons) { TitleLink(title: $0, profile: p, showsScore: false) } }
+                }
+                if next.isEmpty {
+                    Heading(title: p.rated == 0 ? tr("Have you seen any of these?", "هل شاهدت شيئًا من هذه؟") : tr("Fits you, from the app's list", "يناسبك، من قائمة التطبيق"),
+                            action: tr("Discover", "اكتشف")) { way.tab = .discover }
+                    VStack(spacing: 0) {
+                        ForEach(journal.ranked(Picks.all.filter { journal.known($0) == nil }, p).prefix(4)) { TitleLink(title: $0, profile: p) }
+                    }
+                }
+                if !p.loved.isEmpty {
+                    Heading(title: tr("You loved", "أحببته"), action: tr("All", "الكل")) { way.tab = .watched }
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(loved) { t in
+                        HStack(alignment: .top, spacing: 10) {
+                            ForEach(p.loved.prefix(8)) { t in
                                 NavigationLink { TitleDetailView(start: t) } label: {
-                                    VStack(alignment: .leading) {
-                                        Poster(title: t, width: 96, height: 140)
-                                        Text(t.name).font(.caption).lineLimit(2).frame(width: 96, alignment: .leading)
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Poster(title: t, width: 96)
+                                        Stars(value: t.rating, size: 11)
                                     }
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.plain).accessibilityLabel(t.name)
                             }
                         }
                     }
                 }
             }
-            .padding()
+            .padding(.horizontal, 16).padding(.bottom, 24)
         }
-        .background(Color(.systemGroupedBackground))
         .navigationTitle(tr("Tonight", "الليلة"))
     }
 
-    private func counter(_ label: String, _ n: Int) -> some View {
-        VStack(alignment: .leading) {
-            Text("\(n)").font(.title2.bold())
-            Text(label).font(.caption)
+    private func hero(_ t: Title, _ p: TasteProfile, queued: Bool) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Poster(title: t, width: 112)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(queued ? tr("First on your list", "الأول في قائمتك") : tr("Best of what you're considering", "أفضل ما تنظر فيه")).font(.footnote.weight(.semibold)).foregroundStyle(Look.goldText)
+                Text(t.name).font(.title3.bold()).lineLimit(3)
+                Text(metaLine(t)).font(.footnote).foregroundStyle(Look.dim)
+                if !t.synopsis.isEmpty { Text(t.synopsis).font(.footnote).lineLimit(3) }
+                if let score = journal.shownScore(t, p) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(String(score)).font(.system(size: 28, weight: .heavy, design: .rounded)).foregroundStyle(score >= 70 ? Look.good : score >= 45 ? Look.goldText : Look.bad)
+                        Text(tr("of 100, fits you", "من 100، يناسبك")).font(.footnote).foregroundStyle(Look.dim)
+                    }
+                }
+            }
+            .multilineTextAlignment(.leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+        .card()
+    }
+
+    private func counter(_ label: String, _ n: Int, _ open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            VStack(spacing: 2) {
+                Text(String(n)).font(.title2.bold()).monospacedDigit()
+                Text(label).font(.footnote).foregroundStyle(Look.dim).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity).card(10)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Lists
+
+enum Kind: Hashable { case all, films, series
+    func has(_ t: Title) -> Bool { self == .all || (self == .series) == t.series }
+}
+
+struct KindChips: View {
+    @Binding var kind: Kind
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Chip(label: tr("All", "الكل"), selected: kind == .all) { kind = .all }
+            Chip(label: tr("Films", "أفلام"), selected: kind == .films) { kind = .films }
+            Chip(label: tr("Series", "مسلسلات"), selected: kind == .series) { kind = .series }
+        }
     }
 }
 
 struct ListsView: View {
     @EnvironmentObject private var journal: Journal
-    @State private var which: Shelf = .queue
+    @EnvironmentObject private var way: Way
+    @State private var kind: Kind = .all
     @State private var adding = false
 
     var body: some View {
         let p = journal.profile()
-        let list = journal.shelf(which).sorted { journal.score($0, p) > journal.score($1, p) }
+        let all = journal.shelf(way.list)
+        let list = journal.ranked(all.filter(kind.has), p)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Chip(label: tr("To watch", "قائمة المشاهدة") + " (\(journal.shelf(.queue).count))", selected: which == .queue) { which = .queue }
-                    Chip(label: "Watchlist (\(journal.shelf(.watchlist).count))", selected: which == .watchlist) { which = .watchlist }
-                }
-                Text(which == .queue ? tr("Titles you accepted, ranked by fit.", "ما قبلته للمشاهدة، مرتبًا بالتطابق.")
-                                     : tr("Candidates: check the fit, then accept or archive.", "مرشّحات: انظر التطابق ثم اقبل أو أرشف."))
-                    .font(.caption).foregroundStyle(.secondary)
-                if list.isEmpty {
-                    Text(tr("Nothing here yet.", "لا شيء هنا بعد.")).foregroundStyle(.secondary).padding(.top, 20)
-                }
-                ForEach(list) { t in
-                    NavigationLink { TitleDetailView(start: t) } label: { TitleRow(title: t, score: journal.score(t, p)) }
-                        .buttonStyle(.plain)
-                }
-            }
-            .padding()
-        }
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle(tr("My lists", "قوائمي"))
-        .toolbar { Button { adding = true } label: { Label(tr("Add to watchlist", "إضافة إلى قائمتي"), systemImage: "plus") } }
-        .sheet(isPresented: $adding) { TitleEditor(start: Title(name: "", shelf: .watchlist)) }
-    }
-}
-
-struct DiscoverView: View {
-    @EnvironmentObject private var journal: Journal
-    @State private var query = ""
-    @State private var results: [Title] = []
-    @State private var trending: [Title] = []
-    @State private var error: String?
-    @State private var busy = false
-
-    var body: some View {
-        let key = journal.settings.tmdbKey
-        let p = journal.profile()
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
-                if key.isEmpty {
-                    Text(tr("Add your free TMDb API key in More › Settings to search titles with posters and see what's new. You can still add titles by hand.",
-                            "أضف مفتاح TMDb المجاني من المزيد › الإعدادات لتبحث عن الأعمال بملصقاتها وترى الجديد. ويمكنك الإضافة يدويًا."))
-                        .padding()
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                Segments(items: [(Shelf.queue, tr("To watch", "للمشاهدة") + " \(journal.shelf(.queue).count)"),
+                                 (Shelf.watchlist, tr("Considering", "قيد النظر") + " \(journal.shelf(.watchlist).count)")], chosen: $way.list)
+                Text(way.list == .queue ? tr("What you decided to watch, best fit first.", "ما قررت مشاهدته، والأنسب لك أولًا.")
+                                        : tr("What you're not sure about yet: see how it fits, then decide.", "ما لم تقرره بعد: انظر كم يناسبك ثم قرر."))
+                    .font(.footnote).foregroundStyle(Look.dim)
+                if all.isEmpty {
+                    EmptyCard(symbol: "bookmark.fill", title: tr("Nothing here yet", "لا شيء هنا بعد"),
+                              text: tr("Pick from Discover, or add a title by hand with +.", "اختر من «اكتشف»، أو أضف عملًا بنفسك من +."),
+                              button: tr("Open Discover", "افتح «اكتشف»")) { way.tab = .discover }
                 } else {
-                    if busy { ProgressView() }
-                    if let error { Text(error).foregroundStyle(alertRed) }
-                    ForEach(results, id: \.self) { t in row(journal.byTmdb(t.tmdbId, series: t.series) ?? t, p) }
-                    if results.isEmpty && !trending.isEmpty {
-                        SectionHeader(title: tr("New this week", "الأعمال الجديدة"))
-                        ForEach(trending.sorted { journal.ruleScore($0, p) > journal.ruleScore($1, p) }, id: \.self) { t in
-                            row(journal.byTmdb(t.tmdbId, series: t.series) ?? t, p)
-                        }
-                    }
+                    KindChips(kind: $kind)
+                    VStack(spacing: 0) { ForEach(list) { TitleLink(title: $0, profile: p) } }
                 }
             }
-            .padding()
+            .padding(.horizontal, 16).padding(.bottom, 24)
         }
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle(tr("Discover", "اكتشف"))
-        .searchable(text: $query, prompt: tr("Search films and series", "ابحث عن فيلم أو مسلسل"))
-        .onSubmit(of: .search) { Task { await search(key) } }
-        .onChange(of: query) { if query.isEmpty { results = [] } }
-        .task(id: key) {
-            guard !key.isEmpty else { return }
-            do { trending = try await Catalog.trending(key: key) } catch { self.error = error.localizedDescription }
-        }
-    }
-
-    private func row(_ t: Title, _ p: TasteProfile) -> some View {
-        NavigationLink { TitleDetailView(start: t) } label: { TitleRow(title: t, score: journal.score(t, p)) }
-            .buttonStyle(.plain)
-    }
-
-    private func search(_ key: String) async {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard !key.isEmpty, !q.isEmpty else { return }
-        busy = true
-        error = nil
-        defer { busy = false }
-        do { results = try await Catalog.search(key: key, query: q) } catch { self.error = error.localizedDescription }
+        .navigationTitle(tr("My lists", "قوائمي"))
+        .toolbar { Button { adding = true } label: { Label(tr("Add a title", "إضافة عمل"), systemImage: "plus") } }
+        .sheet(isPresented: $adding) { TitleEditor(start: Title(name: "", shelf: way.list)) }
     }
 }
+
+// MARK: - Watched
 
 struct WatchedView: View {
+    private enum Part: Hashable { case watched, archive }
+
     @EnvironmentObject private var journal: Journal
-    @State private var which = 0
+    @State private var part: Part = .watched
+    @State private var kind: Kind = .all
     @State private var adding = false
 
     var body: some View {
-        let list: [Title] = which == 0 ? journal.shelf(.watched)
-            : which == 1 ? journal.shelf(.watched).filter(\.series) : journal.shelf(.archive)
+        let p = journal.profile()
+        let all = journal.shelf(part == .watched ? .watched : .archive)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Chip(label: tr("Watched", "شاهدته"), selected: which == 0) { which = 0 }
-                    Chip(label: tr("Series", "المسلسلات"), selected: which == 1) { which = 1 }
-                    Chip(label: tr("Archive", "الأرشيف"), selected: which == 2) { which = 2 }
-                }
-                if list.isEmpty {
-                    Text(tr("Rate what you have watched. Each title teaches the app your taste.",
-                            "قيّم ما شاهدته، فكل عمل يعلّم التطبيق ذائقتك.")).foregroundStyle(.secondary)
-                }
-                ForEach(list) { t in
-                    NavigationLink { TitleDetailView(start: t) } label: { TitleRow(title: t, score: nil) }.buttonStyle(.plain)
+                Segments(items: [(Part.watched, tr("Watched", "شاهدته") + " \(journal.shelf(.watched).count)"),
+                                 (Part.archive, tr("Archive", "الأرشيف") + " \(journal.shelf(.archive).count)")], chosen: $part)
+                if all.isEmpty {
+                    if part == .watched {
+                        EmptyCard(symbol: "star.fill", title: tr("Rate what you have watched", "قيّم ما شاهدته"),
+                                  text: tr("Every title you rate teaches the app your taste.", "كل عمل تقيّمه يعلّم التطبيق ذائقتك."),
+                                  button: tr("Add what I watched", "أضف ما شاهدته")) { adding = true }
+                    } else {
+                        EmptyCard(symbol: "archivebox.fill", title: tr("The archive is empty", "الأرشيف خالٍ"), text: tr("What you set aside waits here.", "ما تضعه جانبًا ينتظر هنا."))
+                    }
+                } else {
+                    KindChips(kind: $kind)
+                    VStack(spacing: 0) { ForEach(all.filter(kind.has)) { TitleLink(title: $0, profile: p, showsScore: part == .archive) } }
                 }
             }
-            .padding()
+            .padding(.horizontal, 16).padding(.bottom, 24)
         }
-        .background(Color(.systemGroupedBackground))
         .navigationTitle(tr("Watched", "شاهدته"))
         .toolbar { Button { adding = true } label: { Label(tr("I watched…", "شاهدت…"), systemImage: "plus") } }
         .sheet(isPresented: $adding) { TitleEditor(start: Title(name: "", shelf: .watched)) }

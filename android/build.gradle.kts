@@ -1,4 +1,4 @@
-// Firebase AI Logic is built with Kotlin 2.4, newer than the Kotlin bundled in AGP 9.5, so the build pins Kotlin 2.4.
+// The build pins Kotlin 2.4 to match the Compose compiler plugin.
 buildscript {
     repositories { google(); mavenCentral() }
     dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.0") }

@@ -14,6 +14,8 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: CinemaTaste
+      - path: ../shared/picks.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.ibnkabed.cinema-taste

@@ -29,6 +29,21 @@ final class Journal: ObservableObject {
             titles = j.titles
             settings = j.settings
         }
+        #if DEBUG
+        // The UI tests start from a filled journal: "pick-arrival:QUEUE:0, …", made of the app's own list.
+        if let sample = ProcessInfo.processInfo.environment["TASTE_SAMPLE"] {
+            titles = sample.split(separator: ",").compactMap { part in
+                let f = part.split(separator: ":").map(String.init)
+                guard f.count == 3, var t = Picks.all.first(where: { $0.id == f[0] }), let shelf = Shelf(rawValue: f[1]) else { return nil }
+                t.shelf = shelf
+                t.rating = Int(f[2]) ?? 0
+                if shelf == .watched && t.series { t.seasonsWatched = max(t.seasons - 1, 1) }
+                if t.rating == 5 { t.lenses = [Lens.story.rawValue: 5, Lens.atmosphere.rawValue: 5, Lens.pace.rawValue: 3] }
+                return t
+            }
+            save()
+        }
+        #endif
     }
 
     func shelf(_ s: Shelf) -> [Title] { titles.filter { $0.shelf == s }.sorted { $0.added > $1.added } }
@@ -38,6 +53,17 @@ final class Journal: ObservableObject {
     func byTmdb(_ id: Int?, series: Bool) -> Title? {
         guard let id else { return nil }
         return titles.first { $0.tmdbId == id && $0.series == series }
+    }
+
+    /// The journal's own copy of a title that came from a list or a search.
+    func known(_ t: Title) -> Title? {
+        title(id: t.id) ?? byTmdb(t.tmdbId, series: t.series)
+            ?? titles.first { $0.series == t.series && $0.year != nil && $0.year == t.year && $0.name.caseInsensitiveCompare(t.name) == .orderedSame }
+    }
+
+    /// Puts a title back as it was before a change; nil means it was not in the journal.
+    func restore(_ id: String, _ before: Title?) {
+        if let before { upsert(before) } else { titles.removeAll { $0.id == id }; save() }
     }
 
     func upsert(_ t: Title) {
@@ -53,14 +79,15 @@ final class Journal: ObservableObject {
         var p = TasteProfile()
         for g in allGenres {
             let v = w.filter { $0.genres.contains(g) }.map { Double($0.rating - 3) / 2 }
-            if !v.isEmpty { p.genre[g] = average(v) }
+            if !v.isEmpty { p.genre[g] = average(v); p.genreCount[g] = v.count }
         }
         for l in Lens.allCases {
             let v = w.compactMap { $0.lens(l) }.map { Double($0 - 3) / 2 }
             if !v.isEmpty { p.lens[l] = average(v) }
         }
         p.loved = w.filter { $0.rating >= 4 }.sorted { $0.rating > $1.rating }
-        p.disliked = w.filter { $0.rating <= 2 }
+        p.rated = w.count
+        p.mean = average(w.map { Double($0.rating) })
         return p
     }
 
@@ -73,10 +100,21 @@ final class Journal: ObservableObject {
 
     func score(_ t: Title, _ p: TasteProfile) -> Int { t.fit ?? ruleScore(t, p) }
 
+    /// The number shown to the user: nothing while no rated title shares a genre with this one.
+    func shownScore(_ t: Title, _ p: TasteProfile) -> Int? {
+        t.fit ?? (t.genres.contains { p.genre[$0] != nil } ? ruleScore(t, p) : nil)
+    }
+
+    /// Best fit first, then the newest added.
+    func ranked(_ list: [Title], _ p: TasteProfile) -> [Title] {
+        list.sorted { (score($0, p), $0.added) > (score($1, p), $1.added) }
+    }
+
+    /// The backup file: every title, without the user's keys.
     func exportJSON() -> Data {
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return (try? e.encode(JournalFile(settings: settings, titles: titles))) ?? Data()
+        return (try? e.encode(JournalFile(settings: Settings(), titles: titles))) ?? Data()
     }
 
     func importJSON(_ data: Data) throws {

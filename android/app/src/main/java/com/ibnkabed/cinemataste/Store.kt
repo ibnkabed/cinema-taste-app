@@ -17,8 +17,8 @@ val GENRES = listOf("Drama", "Thriller", "Crime", "Mystery", "Sci-Fi", "Fantasy"
     "Romance", "Horror", "History", "War", "Documentary", "Animation", "Family", "Biography")
 
 /**
- * Where a title sits, as on the desktop Cinema Taste: «Watchlist» holds candidates being considered, «قائمة المشاهدة»
- * the ones accepted to watch next, «شاهدته» what was watched and rated, and the archive what was set aside.
+ * Where a title sits: the watchlist holds candidates being considered, the queue the ones accepted to watch next,
+ * then what was watched and rated, and the archive what was set aside.
  */
 enum class Shelf { WATCHLIST, QUEUE, WATCHED, ARCHIVE }
 
@@ -45,7 +45,7 @@ data class Title(
     val seasonsWatched: Int = 0,
     /** True when the title is in the user's own media library (Jellyfin). */
     val inLibrary: Boolean = false,
-    /** The last fit measured by the model: overall and per lens, 0..100. */
+    /** Kept from a journal that already carries a measured fit; this app never writes it. */
     val fit: Int? = null,
     val lensFit: Map<Lens, Int> = emptyMap(),
 ) {
@@ -53,8 +53,8 @@ data class Title(
     val newSeason get() = series && seasons > seasonsWatched && seasonsWatched > 0
 }
 
-/** What the journal says about the user's taste, computed without any model. */
-data class Profile(val genre: Map<String, Double>, val lens: Map<Lens, Double>, val loved: List<Title>, val disliked: List<Title>)
+/** What the journal says about the user's taste, computed without any model: -1..1, and how many rated titles it comes from. */
+data class Profile(val genre: Map<String, Double>, val genreCount: Map<String, Int>, val lens: Map<Lens, Double>, val loved: List<Title>, val rated: Int, val mean: Double)
 
 data class Settings(val tmdbKey: String = "", val jellyfinUrl: String = "", val jellyfinKey: String = "")
 
@@ -66,8 +66,15 @@ class Store(context: Context) {
     init { load() }
 
     fun shelf(s: Shelf) = titles.filter { it.shelf == s }.sortedByDescending { it.added }
-    val watched get() = shelf(Shelf.WATCHED)
-    val watchlist get() = titles.filter { it.shelf == Shelf.WATCHLIST || it.shelf == Shelf.QUEUE }
+
+    fun title(id: String) = titles.firstOrNull { it.id == id }
+
+    /** The journal's own copy of a title that came from a list or a search. */
+    fun known(t: Title) = title(t.id) ?: byTmdb(t.tmdbId, t.series)
+        ?: titles.firstOrNull { it.series == t.series && it.year != null && it.year == t.year && it.name.equals(t.name, ignoreCase = true) }
+
+    /** Puts a title back as it was before a change; null means it was not in the journal. */
+    fun restore(id: String, before: Title?) { if (before != null) upsert(before) else { titles.removeAll { it.id == id }; save() } }
 
     fun add(t: Title) { titles.add(t); save() }
     fun update(t: Title) { val i = titles.indexOfFirst { it.id == t.id }; if (i >= 0) titles[i] = t; save() }
@@ -79,11 +86,11 @@ class Store(context: Context) {
 
     fun profile(): Profile {
         val w = titles.filter { it.watched && it.rating > 0 }
-        val genre = GENRES.associateWith { g -> w.filter { g in it.genres }.map { (it.rating - 3) / 2.0 } }
-            .filterValues { it.isNotEmpty() }.mapValues { (_, v) -> v.average() }
+        val byGenre = GENRES.associateWith { g -> w.filter { g in it.genres }.map { (it.rating - 3) / 2.0 } }.filterValues { it.isNotEmpty() }
         val lens = Lens.entries.associateWith { l -> w.mapNotNull { it.lenses[l] }.map { (it - 3) / 2.0 } }
             .filterValues { it.isNotEmpty() }.mapValues { (_, v) -> v.average() }
-        return Profile(genre, lens, w.filter { it.rating >= 4 }.sortedByDescending { it.rating }, w.filter { it.rating <= 2 })
+        return Profile(byGenre.mapValues { it.value.average() }, byGenre.mapValues { it.value.size }, lens, w.filter { it.rating >= 4 }.sortedByDescending { it.rating },
+            w.size, if (w.isEmpty()) 0.0 else w.map { it.rating }.average())
     }
 
     /** 0..100 fit of a title from its genres alone: 50 is neutral, unknown genres stay neutral. */
@@ -95,13 +102,27 @@ class Store(context: Context) {
 
     fun score(t: Title, p: Profile = profile()) = t.fit ?: ruleScore(t, p)
 
-    fun exportJson(): String = toJson().toString(2)
-    fun importJson(text: String) { titles.clear(); fromJson(JSONObject(text)); save() }
+    /** The number shown to the user: nothing while no rated title shares a genre with this one. */
+    fun shownScore(t: Title, p: Profile): Int? = t.fit ?: if (t.genres.any { it in p.genre }) ruleScore(t, p) else null
 
-    private fun toJson() = JSONObject().apply {
+    /** Best fit first, then the newest added. */
+    fun ranked(list: List<Title>, p: Profile) = list.sortedWith(compareByDescending<Title> { score(it, p) }.thenByDescending { it.added })
+
+    /** The backup file: every title, without the user's keys. */
+    fun exportJson(): String = toJson(Settings()).toString(2)
+
+    /** The file is read in full before anything here is replaced. */
+    fun importJson(text: String) {
+        val read = readTitles(JSONObject(text))
+        val s = readSettings(JSONObject(text))
+        titles.clear(); titles.addAll(read)
+        if (s.tmdbKey.isNotBlank() || s.jellyfinUrl.isNotBlank()) settings.value = s
+        save()
+    }
+
+    private fun toJson(s: Settings) = JSONObject().apply {
         put("version", 2)
-        put("settings", JSONObject().put("tmdbKey", settings.value.tmdbKey).put("jellyfinUrl", settings.value.jellyfinUrl)
-            .put("jellyfinKey", settings.value.jellyfinKey))
+        put("settings", JSONObject().put("tmdbKey", s.tmdbKey).put("jellyfinUrl", s.jellyfinUrl).put("jellyfinKey", s.jellyfinKey))
         put("titles", JSONArray().apply {
             titles.forEach { t ->
                 put(JSONObject().apply {
@@ -118,16 +139,17 @@ class Store(context: Context) {
         })
     }
 
-    private fun fromJson(o: JSONObject) {
-        o.optJSONObject("settings")?.let { s -> settings.value = Settings(s.optString("tmdbKey"), s.optString("jellyfinUrl"), s.optString("jellyfinKey")) }
-        val a = o.optJSONArray("titles") ?: return
-        for (i in 0 until a.length()) {
+    private fun readSettings(o: JSONObject) = o.optJSONObject("settings")?.let { s -> Settings(s.optString("tmdbKey"), s.optString("jellyfinUrl"), s.optString("jellyfinKey")) } ?: Settings()
+
+    private fun readTitles(o: JSONObject): List<Title> {
+        val a = o.optJSONArray("titles") ?: JSONArray()
+        return (0 until a.length()).map { i ->
             val t = a.getJSONObject(i)
             val lens = t.optJSONObject("lenses")
             val lensFit = t.optJSONObject("lensFit")
             val genres = t.optJSONArray("genres")
             val shelf = runCatching { Shelf.valueOf(t.getString("shelf")) }.getOrElse { if (t.optBoolean("watched")) Shelf.WATCHED else Shelf.WATCHLIST }
-            titles.add(Title(
+            Title(
                 id = t.optString("id", UUID.randomUUID().toString()), name = t.getString("name"),
                 year = if (t.has("year")) t.getInt("year") else null, series = t.optBoolean("series"), shelf = shelf,
                 rating = t.optInt("rating"),
@@ -140,27 +162,15 @@ class Store(context: Context) {
                 seasonsWatched = t.optInt("seasonsWatched"), inLibrary = t.optBoolean("inLibrary"),
                 fit = if (t.has("fit")) t.getInt("fit") else null,
                 lensFit = Lens.entries.filter { lensFit?.has(it.name) == true }.associateWith { lensFit!!.getInt(it.name) },
-            ))
+            )
         }
     }
 
-    private fun load() { if (file.exists()) runCatching { fromJson(JSONObject(file.readText())) } }
+    private fun load() { if (file.exists()) runCatching { val o = JSONObject(file.readText()); settings.value = readSettings(o); titles.addAll(readTitles(o)) } }
 
     private fun save() {
         val tmp = File(file.parentFile, "taste.json.tmp")
-        tmp.writeText(toJson().toString())
+        tmp.writeText(toJson(settings.value).toString())
         tmp.renameTo(file)
     }
 }
-
-/** The user's taste in plain lines, given to the model as context. */
-fun tasteBrief(p: Profile): String = buildString {
-    if (p.loved.isNotEmpty()) appendLine("Loved: " + p.loved.take(12).joinToString("; ") { t ->
-        "${t.name}${t.year?.let { " ($it)" } ?: ""} ${t.rating}/5" + (if (t.note.isNotBlank()) " — ${t.note}" else "") })
-    if (p.disliked.isNotEmpty()) appendLine("Disliked: " + p.disliked.take(8).joinToString("; ") { t ->
-        "${t.name} ${t.rating}/5" + (if (t.note.isNotBlank()) " — ${t.note}" else "") })
-    if (p.genre.isNotEmpty()) appendLine("Genre affinity (-1..1): " + p.genre.entries.sortedByDescending { it.value }
-        .joinToString(", ") { "${it.key} ${"%.1f".format(it.value)}" })
-    if (p.lens.isNotEmpty()) appendLine("What matters (-1..1): " + p.lens.entries.sortedByDescending { it.value }
-        .joinToString(", ") { "${it.key.name.lowercase()} ${"%.1f".format(it.value)}" })
-}.trim()

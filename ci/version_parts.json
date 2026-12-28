@@ -3,12 +3,12 @@
     "version": [
       ["ios/CinemaTaste/Info.plist", "CFBundleShortVersionString</key>\\s*<string>([^<]+)"]
     ],
-    "paths": ["ios/CinemaTaste"]
+    "paths": ["ios/CinemaTaste", "shared"]
   },
   "Android": {
     "version": [
       ["android/app/build.gradle.kts", "versionName = \"([^\"]+)\""]
     ],
-    "paths": ["android/app/src", "android/app/build.gradle.kts"]
+    "paths": ["android/app/src", "shared", "android/app/build.gradle.kts"]
   }
 }

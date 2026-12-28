@@ -56,13 +56,21 @@ object Catalog {
         return (0 until r.length()).mapNotNull { toTitle(r.getJSONObject(it)) }.take(20)
     }
 
+    /** The same title on TMDb, for one added by hand or from the app's own list: it brings the poster and the rating. */
+    suspend fun matched(key: String, t: Title, ar: Boolean): Title {
+        val year = t.year ?: return t
+        if (t.tmdbId != null) return t
+        val hit = search(key, t.name, ar).firstOrNull { it.series == t.series && kotlin.math.abs((it.year ?: 0) - year) <= 1 } ?: return t
+        return t.copy(tmdbId = hit.tmdbId, poster = t.poster.ifBlank { hit.poster }, score = hit.score, synopsis = t.synopsis.ifBlank { hit.synopsis }, genres = t.genres.ifEmpty { hit.genres })
+    }
+
     /** Details: genres by name and, for a series, the number of seasons released. */
     suspend fun details(key: String, t: Title, ar: Boolean): Title {
         val id = t.tmdbId ?: return t
         val j = JSONObject(get("$API/${if (t.series) "tv" else "movie"}/$id?api_key=${enc(key)}&language=${lang(ar)}"))
         val g = j.optJSONArray("genres") ?: JSONArray()
         val genres = (0 until g.length()).mapNotNull { GENRE_IDS[g.getJSONObject(it).optInt("id")] }.distinct()
-        return t.copy(genres = genres.ifEmpty { t.genres }, synopsis = j.optString("overview").ifBlank { t.synopsis },
+        return t.copy(genres = genres.ifEmpty { t.genres }, synopsis = t.synopsis.ifBlank { j.optString("overview") },
             seasons = if (t.series) j.optInt("number_of_seasons") else 0)
     }
 

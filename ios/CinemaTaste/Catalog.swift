@@ -69,6 +69,19 @@ enum Catalog {
         return Array(rows.compactMap { toTitle($0) }.prefix(20))
     }
 
+    /// The same title on TMDb, for one added by hand or from the app's own list: it brings the poster and the rating.
+    static func matched(key: String, _ t: Title) async throws -> Title {
+        guard t.tmdbId == nil, let year = t.year else { return t }
+        guard let hit = try await search(key: key, query: t.name).first(where: { $0.series == t.series && abs(($0.year ?? 0) - year) <= 1 }) else { return t }
+        var out = t
+        out.tmdbId = hit.tmdbId
+        if out.poster.isEmpty { out.poster = hit.poster }
+        out.score = hit.score
+        if out.synopsis.isEmpty { out.synopsis = hit.synopsis }
+        if out.genres.isEmpty { out.genres = hit.genres }
+        return out
+    }
+
     /// Details: genres by name and, for a series, the number of seasons released.
     static func details(key: String, _ t: Title) async throws -> Title {
         guard let id = t.tmdbId else { return t }
@@ -79,7 +92,7 @@ enum Catalog {
             if let id = g["id"] as? Int, let name = genreIds[id], !genres.contains(name) { genres.append(name) }
         }
         if !genres.isEmpty { out.genres = genres }
-        if let overview = j["overview"] as? String, !overview.isEmpty { out.synopsis = overview }
+        if out.synopsis.isEmpty, let overview = j["overview"] as? String { out.synopsis = overview }
         if t.series { out.seasons = j["number_of_seasons"] as? Int ?? 0 }
         return out
     }

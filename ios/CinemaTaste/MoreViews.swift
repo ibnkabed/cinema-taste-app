@@ -3,12 +3,14 @@ import UniformTypeIdentifiers
 
 struct MoreView: View {
     var body: some View {
-        List {
-            NavigationLink { TasteView() } label: { Label(tr("My taste", "ذائقتي"), systemImage: "chart.bar.fill") }
-            NavigationLink { SettingsView() } label: {
-                Label(tr("Settings: TMDb and Jellyfin library", "الإعدادات: TMDb ومكتبة Jellyfin"), systemImage: "gearshape.fill")
+        ScrollView {
+            Rows {
+                NavigationLink { TasteView() } label: { RowLine(symbol: "chart.bar.fill", title: tr("My taste", "ذائقتي"), text: tr("What you rate highest, and lowest", "ما تعطيه أعلى تقييم وأدناه"), first: true) }
+                NavigationLink { SettingsView() } label: { RowLine(symbol: "key.fill", title: tr("TMDb and my library", "TMDb ومكتبتي"), text: tr("Your free key, and Jellyfin if you have it", "مفتاحك المجاني، وJellyfin إن كان لديك")) }
+                NavigationLink { AboutView() } label: { RowLine(symbol: "info.circle.fill", title: tr("About and data", "عن التطبيق والبيانات"), text: tr("Backup, import, delete, source code", "نسخة محفوظة، واستيراد، وحذف، والكود")) }
             }
-            NavigationLink { AboutView() } label: { Label(tr("About and data", "عن التطبيق والبيانات"), systemImage: "info.circle.fill") }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
         }
         .navigationTitle(tr("More", "المزيد"))
     }
@@ -16,29 +18,40 @@ struct MoreView: View {
 
 struct TasteView: View {
     @EnvironmentObject private var journal: Journal
+    @EnvironmentObject private var way: Way
 
     var body: some View {
         let p = journal.profile()
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if p.genre.isEmpty && p.lens.isEmpty {
-                    Text(tr("Rate a few titles to see your taste.", "قيّم بضعة أعمال لترى ذائقتك.")).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                if p.rated == 0 {
+                    EmptyCard(symbol: "chart.bar.fill", title: tr("Your taste appears here", "هنا تظهر ذائقتك"), text: tr("Rate a few titles to see it.", "قيّم بضعة أعمال لتراها."),
+                              button: tr("Open Discover", "افتح «اكتشف»")) { way.tab = .discover }
                 } else {
-                    Text(tr("Genres you rate highest", "التصنيفات الأعلى عندك")).font(.headline)
-                    ForEach(p.genre.keys.sorted { (p.genre[$0] ?? 0) > (p.genre[$1] ?? 0) }, id: \.self) { g in
-                        AffinityBar(label: g, value: p.genre[g] ?? 0)
+                    Text(Lang.isArabic ? "من \(counted(p.rated, "", "", "عمل واحد قيّمته", "عملين قيّمتهما", "أعمال قيّمتها", "عملًا قيّمته"))، ومتوسطك \(String(format: "%.1f", p.mean)) من 5"
+                                       : "From \(counted(p.rated, "title", "titles", "", "", "", "")) you rated, \(String(format: "%.1f", p.mean)) of 5 on average").font(.subheadline).foregroundStyle(Look.dim)
+                    if !p.genre.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tr("Genres", "التصنيفات")).font(.headline).padding(.bottom, 6)
+                            ForEach(p.genre.keys.sorted { (p.genre[$0] ?? 0, $1) > (p.genre[$1] ?? 0, $0) }, id: \.self) { g in AffinityBar(label: genreLabel(g), value: p.genre[g] ?? 0) }
+                        }
+                        .card()
                     }
                     if !p.lens.isEmpty {
-                        Text(tr("What matters to you", "ما يهمّك")).font(.headline)
-                        ForEach(Lens.allCases.filter { p.lens[$0] != nil }.sorted { (p.lens[$0] ?? 0) > (p.lens[$1] ?? 0) }) { l in
-                            AffinityBar(label: l.label, value: p.lens[l] ?? 0)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tr("What matters to you", "ما يهمّك")).font(.headline).padding(.bottom, 6)
+                            ForEach(Lens.allCases.filter { p.lens[$0] != nil }.sorted { (p.lens[$0] ?? 0) > (p.lens[$1] ?? 0) }) { l in AffinityBar(label: l.label, value: p.lens[l] ?? 0) }
                         }
+                        .card()
                     }
+                    Text(tr("Average stars you gave. Past the middle line is what you like.", "متوسط النجوم التي أعطيتها. وما تجاوز خط المنتصف هو ما تحبه.")).font(.footnote).foregroundStyle(Look.dim)
                 }
             }
-            .padding()
+            .padding(.horizontal, 16).padding(.bottom, 24)
         }
+        .background(Look.page)
         .navigationTitle(tr("My taste", "ذائقتي"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -51,7 +64,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                TextField("TMDb API key", text: $s.tmdbKey).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField(tr("TMDb API key", "مفتاح TMDb"), text: $s.tmdbKey).textInputAutocapitalization(.never).autocorrectionDisabled()
             } header: {
                 Text("TMDb")
             } footer: {
@@ -61,7 +74,7 @@ struct SettingsView: View {
             Section(tr("My library (Jellyfin, optional)", "مكتبتي (Jellyfin، اختياري)")) {
                 TextField(tr("Server address (http://…:8096)", "عنوان الخادم (http://…:8096)"), text: $s.jellyfinUrl)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                TextField("Jellyfin API key", text: $s.jellyfinKey).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField(tr("Jellyfin API key", "مفتاح Jellyfin"), text: $s.jellyfinKey).textInputAutocapitalization(.never).autocorrectionDisabled()
             }
             Section {
                 Button(tr("Save", "حفظ")) {
@@ -69,13 +82,14 @@ struct SettingsView: View {
                     status = tr("Saved", "حُفظ")
                 }
                 if !s.jellyfinUrl.isEmpty && !s.jellyfinKey.isEmpty {
-                    Button(tr("Sync library 💾", "زامن المكتبة 💾")) { Task { await syncLibrary() } }
+                    Button(tr("Sync library", "زامن المكتبة")) { Task { await syncLibrary() } }
                 }
                 if let status { Text(status).font(.footnote) }
             }
         }
-        .environment(\.layoutDirection, .leftToRight)
-        .navigationTitle(tr("Settings", "الإعدادات"))
+        .flat()
+        .navigationTitle(tr("TMDb and my library", "TMDb ومكتبتي"))
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear { if !loaded { s = journal.settings; loaded = true } }
     }
 
@@ -122,11 +136,11 @@ struct AboutView: View {
         List {
             Section {
                 Text(tr("""
-                Cinema Taste is your film and series journal. Rate what you watch and what mattered in it, keep a watchlist, and see which titles fit your taste.
+                Cinema Taste is your film and series journal. Rate what you watch and what mattered in it, keep what you want to watch, and see which titles fit your taste and why.
 
                 Your journal stays on this phone. Nothing is uploaded, and there is no AI model in this app.
                 """, """
-                الذائقة السينمائية دفترك للأفلام والمسلسلات: قيّم ما تشاهده وما أثّر فيك منه، واحتفظ بقائمة مشاهدة، واعرف ما يناسب ذائقتك.
+                الذائقة السينمائية دفترك للأفلام والمسلسلات: قيّم ما تشاهده وما أثّر فيك منه، واحفظ ما تريد مشاهدته، واعرف ما يناسب ذائقتك ولماذا.
 
                 دفترك يبقى على هذا الجوال، ولا يُرفع منه شيء، ولا نموذج ذكاء اصطناعي في هذا التطبيق.
                 """))
@@ -138,17 +152,21 @@ struct AboutView: View {
                 Button { importing = true } label: { Label(tr("Import journal", "استيراد الدفتر"), systemImage: "square.and.arrow.down") }
                 Button(tr("Delete all titles", "حذف كل الأعمال"), role: .destructive) { confirm = true }
                 if let status { Text(status).font(.footnote) }
+            } footer: {
+                Text(tr("The exported file holds your titles only, without your keys.", "الملف المصدَّر فيه أعمالك فقط، بلا مفاتيحك."))
             }
             Section {
                 Link(tr("Source code on GitHub", "الكود المصدري على GitHub"), destination: URL(string: "https://github.com/ibnkabed/cinema-taste-app")!)
-                Text("Copyright (c) 2026 IbnKabed").font(.caption).foregroundStyle(.secondary)
+                Text("Cinema Taste \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Copyright (c) 2026 IbnKabed").font(.caption).foregroundStyle(.secondary)
                     .environment(\.layoutDirection, .leftToRight)
                 Text(tr("Film data from TMDb when you add your key. This product uses the TMDb API but is not endorsed or certified by TMDb.",
                         "بيانات الأفلام من TMDb عند إضافة مفتاحك. يستخدم هذا التطبيق واجهة TMDb دون أن تعتمده TMDb أو تصادق عليه."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+        .flat()
         .navigationTitle(tr("About and data", "عن التطبيق والبيانات"))
+        .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             do {
                 let url = try result.get()
