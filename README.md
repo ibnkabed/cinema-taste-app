@@ -57,6 +57,10 @@ The Android app is in [`android/`](android) (Kotlin and Jetpack Compose, Gradle)
 
 Film data from [TMDb](https://www.themoviedb.org) when you add your key. This product uses the TMDb API but is not endorsed or certified by TMDb.
 
+## Support
+
+A problem or a question? Write on the [support page](https://ibnkabed-support.pages.dev/?app=cinema-taste&lang=en), or choose Support in the app.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

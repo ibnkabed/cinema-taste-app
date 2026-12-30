@@ -7,6 +7,7 @@ struct MoreView: View {
             Rows {
                 NavigationLink { TasteView() } label: { RowLine(symbol: "chart.bar.fill", title: tr("My taste", "ذائقتي"), text: tr("What you rate highest, and lowest", "ما تعطيه أعلى تقييم وأدناه"), first: true) }
                 NavigationLink { SettingsView() } label: { RowLine(symbol: "key.fill", title: tr("TMDb and my library", "TMDb ومكتبتي"), text: tr("Your free key, and Jellyfin if you have it", "مفتاحك المجاني، وJellyfin إن كان لديك")) }
+                Button { UIApplication.shared.open(Support.url) } label: { RowLine(symbol: "text.bubble.fill", title: tr("Support", "الدعم الفني"), text: tr("Report a problem or ask a question", "بلّغ عن مشكلة أو اسأل سؤالًا")) }
                 NavigationLink { AboutView() } label: { RowLine(symbol: "info.circle.fill", title: tr("About and data", "عن التطبيق والبيانات"), text: tr("Backup, import, delete, source code", "نسخة محفوظة، واستيراد، وحذف، والكود")) }
             }
             .buttonStyle(.plain)

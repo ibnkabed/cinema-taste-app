@@ -141,7 +141,7 @@ final class CinemaTasteUITests: XCTestCase {
         tab("Watched")
         XCTAssertTrue(row("Arrival").waitForExistence(timeout: 5))
 
-        tab("More"); shot("en-10-more")
+        tab("More"); XCTAssertTrue(row("Support").exists, "the support row"); shot("en-10-more")
         row("TMDb and my library").tap(); see("A free API key"); shot("en-11-settings"); back()
         row("About and data").tap(); see("Copyright (c) 2026 IbnKabed"); shot("en-12-about")
         app.buttons["Export journal"].tap()

@@ -24,9 +24,11 @@ import kotlin.math.abs
 
 @Composable
 fun MorePage(way: Way) = PageOf(tr("More", "المزيد")) {
+    val context = LocalContext.current
     Rows {
         RowLine(Icons.Filled.BarChart, tr("My taste", "ذائقتي"), tr("What you rate highest, and lowest", "ما تعطيه أعلى تقييم وأدناه"), true) { way.page = Page.TASTE }
         RowLine(Icons.Filled.Key, tr("TMDb and my library", "TMDb ومكتبتي"), tr("Your free key, and Jellyfin if you have it", "مفتاحك المجاني، وJellyfin إن كان لديك")) { way.page = Page.SETTINGS }
+        RowLine(Icons.Filled.Sms, tr("Support", "الدعم الفني"), tr("Report a problem or ask a question", "بلّغ عن مشكلة أو اسأل سؤالًا")) { Support.open(context) }
         RowLine(Icons.Filled.Info, tr("About and data", "عن التطبيق والبيانات"), tr("Backup, import, delete, source code", "نسخة محفوظة، واستيراد، وحذف، والكود")) { way.page = Page.ABOUT }
     }
 }

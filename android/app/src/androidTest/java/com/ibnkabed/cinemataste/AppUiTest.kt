@@ -198,6 +198,7 @@ class AppUiTest {
         press("tab-WATCHED"); waitFor("Arrival")
 
         press("tab-MORE"); shot("en-10-more")
+        waitFor("Report a problem or ask a question"); assertTrue(Support.url, Support.url.startsWith("https://ibnkabed-support.pages.dev/?app=cinema-taste&v=${BuildConfig.VERSION_NAME}&os=android&lang=en"))
         tapPart("TMDb and my library"); waitFor("A free API key"); shot("en-11-settings"); pressBack()
         tapPart("About and data"); waitFor("Copyright (c) 2026 IbnKabed"); shot("en-12-about"); pressBack()
     }
