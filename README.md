@@ -35,7 +35,7 @@ The number is plain arithmetic worked out on the phone: 50 is neutral, and each 
 2. Download [`CinemaTaste-unsigned.ipa`](https://github.com/ibnkabed/cinema-taste-app/releases/latest/download/CinemaTaste-unsigned.ipa): Downloadal picks it up from your Downloads folder by itself. Connect the iPhone by cable and unlock it, type your Apple Account in Downloadal (a free one is enough) and press **Install** beside Cinema Taste. Downloadal signs it with your account and installs it. It needs iOS 17 or later.
 3. The first time, on the iPhone: turn on Developer Mode (Settings › Privacy & Security), then trust your account (Settings › General › VPN & Device Management).
 
-With a free Apple Account an installed app runs for 7 days. Downloadal renews it by itself every 5 days (a setting you can change) when the iPhone is on the same Wi-Fi (or the cable). Your password goes to Apple only, and is kept in Windows Credential Manager only if you tick "Remember". Downloadal's source code is in [ibnkabed/downloadal](https://github.com/ibnkabed/downloadal).
+With a free Apple Account an installed app runs for 7 days. Downloadal renews it by itself every 5 days (a setting you can change) when the iPhone is on the same Wi-Fi (or the cable). Your password goes to Apple only, and is kept in Windows Credential Manager only if you tick "Remember". Downloadal's source code is in [ibnkabed/downloadal-desktop](https://github.com/ibnkabed/downloadal-desktop).
 
 On a Mac, or to use another sideloading tool, `CinemaTaste-unsigned.ipa` stays in the release.
 
